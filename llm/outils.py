@@ -388,6 +388,19 @@ class Outils:
 
         return len(a_envoyer)
 
+    def synchroniser_google(self):
+        a_envoyer = [rdv for rdv in self.agenda.rdvs_a_venir() if not rdv.get("google_id")]
+        envoyes = 0
+
+        try:
+            for rdv in a_envoyer:
+                rdv["google_id"] = google_agenda.creer_evenement(rdv["titre"], lire_date_heure(rdv["date_heure"]), rdv["duree_minutes"], rdv["lieu"])
+                envoyes += 1
+        finally:
+            self.agenda.sauvegarder()
+
+        return envoyes
+
     def outlook_agenda(self, jours=7):
         return outlook.evenements(jours)
 

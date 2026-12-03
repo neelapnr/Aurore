@@ -128,3 +128,35 @@ def test_une_panne_google_est_rendue_a_l_agent_sans_planter(outils, monkeypatch)
 
     assert executer(outils, "google_creer_rdv", titre="Visite", date_heure=DEMAIN) == {"erreur": "pas de connexion"}
     assert outils.actions == []
+
+
+def test_la_synchronisation_n_envoie_chaque_rendez_vous_qu_une_fois(outils, monkeypatch):
+    envoyes = []
+    monkeypatch.setattr(google_agenda, "creer_evenement", lambda titre, *reste: envoyes.append(titre) or f"id-{titre}")
+    executer(outils, "creer_rdv", titre="Essayage", date_heure=DEMAIN)
+
+    assert outils.synchroniser_google() == 1
+    assert outils.synchroniser_google() == 0
+    assert envoyes == ["Essayage"]
+    assert outils.agenda.rdvs[0]["google_id"] == "id-Essayage"
+
+
+def test_une_synchronisation_interrompue_garde_ce_qui_est_deja_parti(outils, tmp_path, monkeypatch):
+    lendemain = f"{datetime.now() + timedelta(days=2):%Y-%m-%d} 10:00"
+    executer(outils, "creer_rdv", titre="Premier", date_heure=DEMAIN)
+    executer(outils, "creer_rdv", titre="Second", date_heure=lendemain)
+
+    def une_fois_puis_panne(titre, *reste):
+        if titre == "Second":
+            raise ConnectionError("coupé")
+
+        return "id-1"
+
+    monkeypatch.setattr(google_agenda, "creer_evenement", une_fois_puis_panne)
+
+    with pytest.raises(ConnectionError):
+        outils.synchroniser_google()
+
+    relu = Agenda(Emplacement(tmp_path, "lea", "agenda"), "lea")
+
+    assert {rdv["titre"]: rdv.get("google_id") for rdv in relu.rdvs} == {"Premier": "id-1", "Second": None}
