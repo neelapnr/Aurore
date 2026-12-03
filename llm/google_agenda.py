@@ -1,5 +1,7 @@
 import contextlib
 import importlib.util
+import os
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -7,7 +9,9 @@ RACINE = Path(__file__).resolve().parent.parent
 FICHIER_IDENTIFIANTS = RACINE / "credentials.json"
 FICHIER_JETON = RACINE / "token.json"
 PORTEE = ["https://www.googleapis.com/auth/calendar.events"]
+FORMAT_DATE_HEURE = "%Y-%m-%d %H:%M"
 DELAI_AUTORISATION = 180
+JOURS_MAX = 90
 
 
 def google_disponible():
@@ -60,3 +64,31 @@ def service():
     from googleapiclient.discovery import build
 
     return build("calendar", "v3", credentials=identifiants(), cache_discovery=False)
+
+
+def calendrier():
+    return os.environ.get("GOOGLE_CALENDAR_ID", "").strip() or "primary"
+
+
+def en_iso(moment):
+    return moment.astimezone().isoformat()
+
+
+def debut_lisible(debut):
+    if "dateTime" in debut:
+        return f"{datetime.fromisoformat(debut['dateTime']).astimezone():{FORMAT_DATE_HEURE}}"
+
+    return debut.get("date", "")
+
+
+def evenements(jours=7):
+    debut = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    fin = debut + timedelta(days=min(max(int(jours), 1), JOURS_MAX))
+    reponse = service().events().list(
+        calendarId=calendrier(), timeMin=en_iso(debut), timeMax=en_iso(fin), singleEvents=True, orderBy="startTime", maxResults=250
+    ).execute()
+
+    return [
+        {"titre": evenement.get("summary", "(sans titre)"), "debut": debut_lisible(evenement.get("start", {})), "lieu": evenement.get("location", "")}
+        for evenement in reponse.get("items", [])
+    ]
