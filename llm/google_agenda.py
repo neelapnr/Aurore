@@ -83,8 +83,9 @@ def debut_lisible(debut):
 
 
 def evenements(jours=7):
+    """Du début d'aujourd'hui jusqu'à `jours` jours plus tard inclus : avec jours=1, aujourd'hui et demain."""
     debut = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    fin = debut + timedelta(days=min(max(int(jours), 1), JOURS_MAX))
+    fin = debut + timedelta(days=min(max(int(jours), 1), JOURS_MAX) + 1)
     reponse = service().events().list(
         calendarId=calendrier(), timeMin=en_iso(debut), timeMax=en_iso(fin), singleEvents=True, orderBy="startTime", maxResults=250
     ).execute()

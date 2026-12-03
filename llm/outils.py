@@ -52,7 +52,7 @@ def outil(nom, description, proprietes, requis=()):
 CONFIRMATION = " À n'appeler qu'après confirmation explicite de l'utilisateur."
 
 OUTILS = [
-    outil("consulter_agenda", "Liste les rendez-vous à venir.", {"jours": ENTIER}),
+    outil("consulter_agenda", "Liste les rendez-vous enregistrés dans AURORE pour ce dossier (ce n'est pas le Google Agenda).", {"jours": ENTIER}),
     outil(
         "creer_rdv",
         "Crée un rendez-vous (essayage, visite, dégustation...). Refusé s'il chevauche un autre rendez-vous." + CONFIRMATION,
@@ -140,7 +140,13 @@ OUTILS = [
 ]
 
 OUTILS_GOOGLE = [
-    outil("google_agenda", "Liste les événements du vrai Google Agenda de l'utilisateur.", {"jours": ENTIER}),
+    outil(
+        "google_agenda",
+        "Liste les événements du vrai Google Agenda de l'utilisateur, tous dossiers et rendez-vous personnels compris. "
+        "À utiliser quand il parle de son Google Agenda, de son agenda personnel ou de sa disponibilité. "
+        "jours : jusqu'à combien de jours après aujourd'hui regarder (1 = aujourd'hui et demain).",
+        {"jours": ENTIER}
+    ),
     outil(
         "google_creer_rdv",
         "Crée un rendez-vous dans Google Agenda (vérifie d'abord google_agenda)." + CONFIRMATION,

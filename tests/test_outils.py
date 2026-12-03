@@ -7,7 +7,7 @@ from config.profils import CLIENTS
 from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import Emplacement
 from llm import google_agenda
-from llm.outils import Outils
+from llm.outils import OUTILS, OUTILS_GOOGLE, Outils
 from metier.agenda import Agenda
 from metier.budget import Budget
 from metier.devis import CarnetDevis
@@ -161,3 +161,11 @@ def test_une_synchronisation_interrompue_garde_ce_qui_est_deja_parti(outils, tmp
 
     assert {rdv["titre"]: rdv.get("google_id") for rdv in relu.rdvs} == {"Premier": "id-1", "Second": None}
 
+
+def test_l_agent_peut_distinguer_l_agenda_d_aurore_et_google_agenda():
+    descriptions = {outil["function"]["name"]: outil["function"]["description"] for outil in OUTILS + OUTILS_GOOGLE}
+
+    assert "AURORE" in descriptions["consulter_agenda"]
+    assert "pas le Google Agenda" in descriptions["consulter_agenda"]
+    assert "Google Agenda" in descriptions["google_agenda"]
+    assert "demain" in descriptions["google_agenda"]

@@ -53,8 +53,8 @@ def test_les_evenements_sont_lus_dans_l_ordre_avec_leur_lieu(faux_service):
     assert parametres["calendarId"] == "primary"
 
 
-@pytest.mark.parametrize(("jours", "attendu"), [(0, 1), (-5, 1), (7, 7), (1000, 90)])
-def test_le_nombre_de_jours_reste_raisonnable(faux_service, jours, attendu):
+@pytest.mark.parametrize(("jours", "attendu"), [(0, 2), (-5, 2), (1, 2), (7, 8), (1000, 91)])
+def test_la_fenetre_couvre_demain_et_reste_raisonnable(faux_service, jours, attendu):
     google_agenda.evenements(jours)
     _, parametres = faux_service.demandes[0]
     debut, fin = (datetime.fromisoformat(parametres[cle]) for cle in ("timeMin", "timeMax"))
