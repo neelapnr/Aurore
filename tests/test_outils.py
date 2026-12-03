@@ -29,7 +29,6 @@ def outils(tmp_path):
         FicheEvenement(ou("fiche")), Agenda(ou("agenda"), "lea"), Budget(ou("budget")), Carnet(Annuaire(ou("annuaire")), ou("selection")),
         ListeInvites(ou("invites")), Messagerie(ou("messages")), CarnetDevis(ou("devis")), JourJ(ou("jour_j")), None
     )
-    outils.avec_outlook = False
     outils.avec_google = False
 
     return outils
@@ -98,6 +97,7 @@ def test_les_outils_google_n_existent_que_si_google_est_configure(outils):
 
     outils.avec_google = True
     assert {"google_agenda", "google_creer_rdv"} <= noms()
+    assert not any("outlook" in nom for nom in noms())
 
     outils.pour_espace(CLIENTS)
     assert not {"google_agenda", "google_creer_rdv"} & noms()
@@ -160,3 +160,4 @@ def test_une_synchronisation_interrompue_garde_ce_qui_est_deja_parti(outils, tmp
     relu = Agenda(Emplacement(tmp_path, "lea", "agenda"), "lea")
 
     assert {rdv["titre"]: rdv.get("google_id") for rdv in relu.rdvs} == {"Premier": "id-1", "Second": None}
+

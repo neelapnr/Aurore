@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 
 from config.profils import CLIENTS, ORGANISATEUR
-from llm import google_agenda, outlook
+from llm import google_agenda
 from metier.devis import lignes_valides, totaux
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE, nouvel_invite
 from metier.messages import EMETTEUR_AURORE, NOMS_CLIENTS, TYPES_MESSAGE, destinataire_clients, destinataire_prestataire, suggestion
@@ -139,23 +139,6 @@ OUTILS = [
     )
 ]
 
-OUTILS_OUTLOOK = [
-    outil("outlook_agenda", "Liste les événements du vrai calendrier Outlook de l'utilisateur.", {"jours": ENTIER}),
-    outil(
-        "outlook_creer_rdv",
-        "Crée un rendez-vous dans le calendrier Outlook (vérifie d'abord outlook_agenda)." + CONFIRMATION,
-        {"titre": TEXTE, "date_heure": DATE_HEURE, "duree_minutes": ENTIER, "lieu": TEXTE},
-        ["titre", "date_heure"]
-    ),
-    outil(
-        "outlook_brouillon",
-        "Enregistre un mail en BROUILLON dans Outlook, jamais envoyé : l'utilisateur le relit et l'envoie lui-même." + CONFIRMATION,
-        {"destinataires": TEXTE, "objet": TEXTE, "corps": TEXTE},
-        ["destinataires", "objet", "corps"]
-    )
-]
-
-
 OUTILS_GOOGLE = [
     outil("google_agenda", "Liste les événements du vrai Google Agenda de l'utilisateur.", {"jours": ENTIER}),
     outil(
@@ -167,7 +150,7 @@ OUTILS_GOOGLE = [
 ]
 
 
-OUTILS_LECTURE = ("consulter_", "chercher_", "outlook_agenda", "google_agenda")
+OUTILS_LECTURE = ("consulter_", "chercher_", "google_agenda")
 
 OUTILS_PAR_ESPACE = {
     CLIENTS: {"consulter_agenda", "consulter_budget", "consulter_invites", "consulter_deroule"}
@@ -197,7 +180,6 @@ class Outils:
         self.liste_invites = liste_invites
         self.messagerie = messagerie
         self.carnet_devis = carnet_devis
-        self.avec_outlook = outlook.outlook_disponible()
         self.avec_google = google_agenda.google_disponible()
         self.espace = ORGANISATEUR
         self.nouveau_tour()
@@ -211,8 +193,7 @@ class Outils:
         self.espace = espace
 
     def schemas(self):
-        schemas = OUTILS + (OUTILS_OUTLOOK if self.avec_outlook else [])
-        schemas += OUTILS_GOOGLE if self.avec_google else []
+        schemas = OUTILS + (OUTILS_GOOGLE if self.avec_google else [])
         autorises = OUTILS_PAR_ESPACE.get(self.espace)
 
         return [schema for schema in schemas if self.est_permis(schema["function"]["name"], autorises)]
@@ -377,17 +358,6 @@ class Outils:
 
         return {"statut": "devis créé, PDF dans l'onglet Devis", "numero": devis["numero"], **totaux(devis)}
 
-    def synchroniser_outlook(self):
-        a_envoyer = [rdv for rdv in self.agenda.rdvs_a_venir() if not rdv.get("outlook")]
-
-        for rdv in a_envoyer:
-            outlook.creer_evenement(rdv["titre"], lire_date_heure(rdv["date_heure"]), rdv["duree_minutes"], rdv["lieu"])
-            rdv["outlook"] = True
-
-        self.agenda.sauvegarder()
-
-        return len(a_envoyer)
-
     def synchroniser_google(self):
         a_envoyer = [rdv for rdv in self.agenda.rdvs_a_venir() if not rdv.get("google_id")]
         envoyes = 0
@@ -400,19 +370,6 @@ class Outils:
             self.agenda.sauvegarder()
 
         return envoyes
-
-    def outlook_agenda(self, jours=7):
-        return outlook.evenements(jours)
-
-    def outlook_creer_rdv(self, titre, date_heure, duree_minutes=60, lieu=""):
-        outlook.creer_evenement(titre, lire_date_heure(date_heure), duree_minutes, lieu)
-
-        return {"statut": "rendez-vous créé dans Outlook", "titre": titre}
-
-    def outlook_brouillon(self, destinataires, objet, corps):
-        outlook.creer_brouillon(destinataires, objet, corps)
-
-        return {"statut": "brouillon enregistré dans Outlook, non envoyé"}
 
     def google_agenda(self, jours=7):
         return google_agenda.evenements(jours)
