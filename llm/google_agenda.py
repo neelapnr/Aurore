@@ -11,6 +11,7 @@ FICHIER_JETON = RACINE / "token.json"
 PORTEE = ["https://www.googleapis.com/auth/calendar.events"]
 FORMAT_DATE_HEURE = "%Y-%m-%d %H:%M"
 DELAI_AUTORISATION = 180
+RAPPEL_MINUTES = 60
 JOURS_MAX = 90
 
 
@@ -92,3 +93,15 @@ def evenements(jours=7):
         {"titre": evenement.get("summary", "(sans titre)"), "debut": debut_lisible(evenement.get("start", {})), "lieu": evenement.get("location", "")}
         for evenement in reponse.get("items", [])
     ]
+
+
+def creer_evenement(titre, debut, duree_minutes, lieu=""):
+    corps = {
+        "summary": titre,
+        "location": lieu,
+        "start": {"dateTime": en_iso(debut)},
+        "end": {"dateTime": en_iso(debut + timedelta(minutes=duree_minutes))},
+        "reminders": {"useDefault": False, "overrides": [{"method": "popup", "minutes": RAPPEL_MINUTES}]}
+    }
+
+    return service().events().insert(calendarId=calendrier(), body=corps).execute()["id"]

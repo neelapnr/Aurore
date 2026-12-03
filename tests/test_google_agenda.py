@@ -62,6 +62,21 @@ def test_le_nombre_de_jours_reste_raisonnable(faux_service, jours, attendu):
     assert (fin - debut).days == attendu
 
 
+def test_un_rendez_vous_est_cree_avec_son_rappel_et_son_identifiant_est_rendu(faux_service, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CALENDAR_ID", "equipe@example.com")
+
+    identifiant = google_agenda.creer_evenement("Essayage", datetime(2026, 12, 5, 10, 0), 90, "Atelier")
+    _, parametres = faux_service.demandes[0]
+    corps = parametres["body"]
+
+    assert identifiant == "evt-42"
+    assert parametres["calendarId"] == "equipe@example.com"
+    assert corps["summary"] == "Essayage"
+    assert corps["location"] == "Atelier"
+    assert (datetime.fromisoformat(corps["end"]["dateTime"]) - datetime.fromisoformat(corps["start"]["dateTime"])).seconds == 90 * 60
+    assert corps["reminders"]["overrides"] == [{"method": "popup", "minutes": 60}]
+
+
 def test_disponible_demande_les_bibliotheques_et_un_fichier_d_acces(tmp_path, monkeypatch):
     monkeypatch.setattr(google_agenda, "FICHIER_IDENTIFIANTS", tmp_path / "credentials.json")
     monkeypatch.setattr(google_agenda, "FICHIER_JETON", tmp_path / "token.json")
