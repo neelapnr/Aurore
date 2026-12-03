@@ -99,12 +99,22 @@ L'application s'ouvre sur http://localhost:8501. Au tout premier lancement, des 
 | `MOT_DE_PASSE_HACHE` | oui | Mot de passe organisateur haché, écrit par `python definir_mot_de_passe.py` |
 | `NOM_ORGANISATEUR` | non | Nom affiché dans le menu et l'accueil |
 | `AURORE_DONNEES` | non | Dossier où enregistrer les données (par défaut, celui du projet) |
-| `OUTLOOK_ACCOUNT` | non | Compte Outlook à utiliser pour synchroniser l'agenda (Windows, Outlook installé) |
+| `GOOGLE_CALENDAR_ID` | non | Agenda Google à utiliser pour la synchronisation (par défaut, ton agenda principal) |
 | `INSTAGRAM_TOKEN` | non | Jeton d'accès de l'API Instagram, pour publier depuis AURORE |
 | `INSTAGRAM_USER_ID` | non | Identifiant du compte Instagram professionnel |
 | `AURORE_URL_PUBLIQUE` | non | Adresse en ligne de l'application (ex. `https://aurore.streamlit.app`) : Instagram y télécharge l'image |
 
 Aucune clé n'est écrite dans le code.
+
+## Google Agenda
+
+AURORE peut lire ton Google Agenda, y créer des rendez-vous et y envoyer ceux de l'onglet Planning. Sans configuration, la fonction est simplement absente.
+
+1. Dans la [console Google Cloud](https://console.cloud.google.com), créer un projet, activer **Google Calendar API**, configurer l'écran de consentement (type Externe, statut En test, ton adresse en utilisateur test), puis créer un identifiant OAuth de type **Application de bureau**.
+2. Télécharger le JSON, le renommer `credentials.json` et le mettre à la racine du projet. Il est ignoré par git : ne jamais le publier.
+3. Au premier usage (bouton « Envoyer mes rendez-vous vers Google Agenda » ou demande à l'agent), une fenêtre Google s'ouvre dans le navigateur de la machine qui fait tourner AURORE : autoriser l'accès. Le jeton est gardé dans `token.json` (ignoré par git).
+
+Le jeton d'une application en test expire au bout de 7 jours : AURORE rouvre alors la fenêtre d'autorisation. L'accès demandé se limite aux événements du calendrier (`calendar.events`).
 
 ## Accès
 
@@ -179,7 +189,7 @@ config/               evenements.py (types et champs par type), features.py (fla
 ui/                   contexte.py (état du dossier ouvert), interface.py (mise en page), une vue par page, design.py (composants), styles/ (jetons, coquille, widgets, composants, une feuille par page), habillage.py (frise, plan)
 metier/               agenda, budget, devis, messages, invités, galerie, images du moodboard, jour J, accueil, RGPD
 donnees/              base SQLite, reprise des anciens JSON, dossiers clients, fiche, démonstration
-llm/                  agent Groq, outils de l'agent, Outlook, prompt système
+llm/                  agent Groq, outils de l'agent, Google Agenda, prompt système
 llm/rag/              recherche dans les documents : extraits, base vectorielle, reclassement, prompts
 exemples/             documents fictifs pour essayer la recherche (dont un piégé)
 index_documents/      base vectorielle ChromaDB (créée au premier import, ignorée par git)
