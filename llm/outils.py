@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 
 from config.profils import CLIENTS, ORGANISATEUR
-from llm import outlook
+from llm import google_agenda, outlook
 from metier.devis import lignes_valides, totaux
 from metier.invites import GROUPES, REGIMES, STATUTS_INVITE, nouvel_invite
 from metier.messages import EMETTEUR_AURORE, NOMS_CLIENTS, TYPES_MESSAGE, destinataire_clients, destinataire_prestataire, suggestion
@@ -156,7 +156,18 @@ OUTILS_OUTLOOK = [
 ]
 
 
-OUTILS_LECTURE = ("consulter_", "chercher_", "outlook_agenda")
+OUTILS_GOOGLE = [
+    outil("google_agenda", "Liste les événements du vrai Google Agenda de l'utilisateur.", {"jours": ENTIER}),
+    outil(
+        "google_creer_rdv",
+        "Crée un rendez-vous dans Google Agenda (vérifie d'abord google_agenda)." + CONFIRMATION,
+        {"titre": TEXTE, "date_heure": DATE_HEURE, "duree_minutes": ENTIER, "lieu": TEXTE},
+        ["titre", "date_heure"]
+    )
+]
+
+
+OUTILS_LECTURE = ("consulter_", "chercher_", "outlook_agenda", "google_agenda")
 
 OUTILS_PAR_ESPACE = {
     CLIENTS: {"consulter_agenda", "consulter_budget", "consulter_invites", "consulter_deroule"}
@@ -187,6 +198,7 @@ class Outils:
         self.messagerie = messagerie
         self.carnet_devis = carnet_devis
         self.avec_outlook = outlook.outlook_disponible()
+        self.avec_google = google_agenda.google_disponible()
         self.espace = ORGANISATEUR
         self.nouveau_tour()
 
@@ -200,6 +212,7 @@ class Outils:
 
     def schemas(self):
         schemas = OUTILS + (OUTILS_OUTLOOK if self.avec_outlook else [])
+        schemas += OUTILS_GOOGLE if self.avec_google else []
         autorises = OUTILS_PAR_ESPACE.get(self.espace)
 
         return [schema for schema in schemas if self.est_permis(schema["function"]["name"], autorises)]
@@ -387,3 +400,11 @@ class Outils:
         outlook.creer_brouillon(destinataires, objet, corps)
 
         return {"statut": "brouillon enregistré dans Outlook, non envoyé"}
+
+    def google_agenda(self, jours=7):
+        return google_agenda.evenements(jours)
+
+    def google_creer_rdv(self, titre, date_heure, duree_minutes=60, lieu=""):
+        google_agenda.creer_evenement(titre, lire_date_heure(date_heure), duree_minutes, lieu)
+
+        return {"statut": "rendez-vous créé dans Google Agenda", "titre": titre}

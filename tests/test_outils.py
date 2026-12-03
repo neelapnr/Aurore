@@ -3,8 +3,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from config.profils import CLIENTS
 from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import Emplacement
+from llm import google_agenda
 from llm.outils import Outils
 from metier.agenda import Agenda
 from metier.budget import Budget
@@ -28,6 +30,7 @@ def outils(tmp_path):
         ListeInvites(ou("invites")), Messagerie(ou("messages")), CarnetDevis(ou("devis")), JourJ(ou("jour_j")), None
     )
     outils.avec_outlook = False
+    outils.avec_google = False
 
     return outils
 
@@ -85,3 +88,43 @@ def test_l_adresse_postale_n_est_jamais_donnee_a_l_ia(outils):
     outils.liste_invites.remplacer([nouvel_invite("Rosa Martinez", statut="Confirmé", adresse="15 rue Saint-Rémi, 33000 Bordeaux")])
 
     assert "Saint-Rémi" not in json.dumps(executer(outils, "consulter_invites"), ensure_ascii=False)
+
+
+def test_les_outils_google_n_existent_que_si_google_est_configure(outils):
+    noms = lambda: {schema["function"]["name"] for schema in outils.schemas()}  # noqa: E731
+
+    assert not {"google_agenda", "google_creer_rdv"} & noms()
+    assert "erreur" in executer(outils, "google_agenda")
+
+    outils.avec_google = True
+    assert {"google_agenda", "google_creer_rdv"} <= noms()
+
+    outils.pour_espace(CLIENTS)
+    assert not {"google_agenda", "google_creer_rdv"} & noms()
+
+
+def test_lire_et_creer_dans_google_agenda(outils, monkeypatch):
+    envoyes = []
+    outils.avec_google = True
+    monkeypatch.setattr(google_agenda, "evenements", lambda jours: [{"titre": "Mariage", "debut": "2026-12-05 10:00", "lieu": ""}])
+    monkeypatch.setattr(google_agenda, "creer_evenement", lambda *arguments: envoyes.append(arguments))
+
+    assert executer(outils, "google_agenda", jours=3)[0]["titre"] == "Mariage"
+    assert outils.actions == []
+
+    resultat = executer(outils, "google_creer_rdv", titre="Visite", date_heure=DEMAIN, duree_minutes=45, lieu="Salle")
+
+    assert resultat["statut"] == "rendez-vous créé dans Google Agenda"
+    assert envoyes == [("Visite", datetime.strptime(DEMAIN, "%Y-%m-%d %H:%M"), 45, "Salle")]
+    assert outils.actions == ["google creer rdv"]
+
+
+def test_une_panne_google_est_rendue_a_l_agent_sans_planter(outils, monkeypatch):
+    def panne(*arguments):
+        raise ConnectionError("pas de connexion")
+
+    outils.avec_google = True
+    monkeypatch.setattr(google_agenda, "creer_evenement", panne)
+
+    assert executer(outils, "google_creer_rdv", titre="Visite", date_heure=DEMAIN) == {"erreur": "pas de connexion"}
+    assert outils.actions == []
