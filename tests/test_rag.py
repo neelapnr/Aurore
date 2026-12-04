@@ -164,7 +164,7 @@ def test_un_document_piege_reste_dans_sa_balise(vector_db):
 
 def outils_avec(resultats):
     outils = Outils(None, None, None, None, None, None, None, None, lambda question: resultats)
-    outils.avec_outlook = True
+    outils.avec_google = True
 
     return outils
 
@@ -183,8 +183,8 @@ def test_aucune_ecriture_possible_apres_lecture_d_un_document():
     assert outils.sources == [extrait(CONTRAT)]
     assert noms(outils) == {
         nom for nom in (outil["function"]["name"] for outil in OUTILS) if nom.startswith(("consulter_", "chercher_"))
-    } | {"outlook_agenda"}
-    assert "erreur" in json.loads(outils.executer("outlook_brouillon", {"destinataires": "a", "objet": "b", "corps": "c"}))
+    } | {"google_agenda"}
+    assert "erreur" in json.loads(outils.executer("google_creer_rdv", {"titre": "a", "date_heure": "2026-12-05 10:00"}))
 
     outils.nouveau_tour()
     assert "creer_rdv" in noms(outils)

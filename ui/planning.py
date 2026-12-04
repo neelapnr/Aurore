@@ -202,11 +202,19 @@ class VuePlanning(Vue):
                     mime="text/calendar"
                 )
 
-            if self.ctx.outils.avec_outlook and st.button("Envoyer mes rendez-vous vers Outlook", icon=":material/outbox:"):
-                with st.spinner("Synchronisation avec Outlook…"):
-                    nombre_envoyes = self.ctx.outils.synchroniser_outlook()
+            if self.ctx.outils.avec_google and st.button("Envoyer mes rendez-vous vers Google Agenda", icon=":material/outbox:"):
+                self.synchroniser_google()
 
-                st.success(f"{pluriel(nombre_envoyes, 'rendez-vous ajouté', 'rendez-vous ajoutés')} à Outlook.")
+
+    def synchroniser_google(self):
+        try:
+            with st.spinner("Synchronisation avec Google Agenda… (une fenêtre d'autorisation peut s'ouvrir dans ton navigateur)"):
+                nombre_envoyes = self.ctx.outils.synchroniser_google()
+        except Exception as erreur:
+            st.error(f"La synchronisation avec Google Agenda a échoué : {erreur}")
+            return
+
+        st.success(f"{pluriel(nombre_envoyes, 'rendez-vous ajouté', 'rendez-vous ajoutés')} à Google Agenda.")
 
 
     def afficher_rdv_form(self):

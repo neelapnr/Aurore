@@ -108,3 +108,11 @@ Chaque décision : le problème, le choix, ce qu'il coûte. Le détail de chaque
 - **Alternative écartée** : raccourcir une recherche mot par mot quand elle donne trop peu d'images. Essayé : « burgundy décor » devenait « décor », et la Bourgogne remplaçait le bordeaux.
 - **Alternative écartée** : afficher les images depuis leur adresse d'origine, sans les télécharger. Le PDF aurait demandé internet, et une image retirée du site d'origine aurait disparu du moodboard.
 - **Coût** : la pertinence dépend des mots-clés et des descriptions d'Openverse ; sans clé, Openverse limite le nombre de requêtes (une par élément, soit six par moodboard). Les licences NC interdisent un usage commercial : les images servent d'inspiration privée avec les clients, pas de publication.
+
+## 15. Google Agenda à la place d'Outlook
+
+- **Problème** : la synchronisation passait par Outlook installé sur Windows (`pywin32`, COM). Elle ne marchait ni sur Mac ou Linux, ni en ligne, et demandait Outlook sur la machine.
+- **Choix** : `llm/google_agenda.py` utilise l'API Google Calendar avec un identifiant OAuth « application de bureau ». L'accès est limité à `calendar.events`. La première autorisation ouvre le navigateur, puis le jeton est gardé dans `token.json` ; s'il est expiré ou révoqué, la fenêtre se rouvre. Chaque rendez-vous envoyé garde l'identifiant Google de son événement (`google_id`) : un rendez-vous n'est jamais envoyé deux fois, même si la synchronisation s'interrompt en route. Les outils de l'agent deviennent `google_agenda` et `google_creer_rdv`, avec la même confirmation qu'avant.
+- **Abandonné** : les brouillons de mails dans Outlook (`outlook_brouillon`). Google Agenda n'a pas d'équivalent ; les brouillons demanderaient l'API Gmail, une autorisation de plus que l'agenda.
+- **Coût** : l'autorisation se fait dans le navigateur de la machine qui fait tourner AURORE, donc la fonction convient à un usage local, pas à un hébergement partagé. Tant que l'application Google est « En test », le jeton expire après 7 jours. Les rendez-vous déjà envoyés à Outlook n'ont pas de `google_id` : ils partent vers Google à la première synchronisation.
+

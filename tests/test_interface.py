@@ -1,6 +1,6 @@
 import io
 import re
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,13 +11,15 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from config.profils import CLIENTS, ORGANISATEUR
-from donnees.dossiers import NOM_FICHE, NOM_SELECTION, chemin, emplacement, emplacement_acces, emplacement_annuaire, lister
+from donnees.dossiers import NOM_FICHE, NOM_SELECTION, chemin, emplacement, emplacement_acces, emplacement_agenda, emplacement_annuaire, lister
 from donnees.fiche_evenement import FicheEvenement
 from donnees.stockage import charger_donnees
+from llm import google_agenda
 from llm.agent import AgentConversation
 from metier.acces import LiensAcces
 from metier.accueil import synthese
 from metier.achats_salle import POSTE_BUDGET
+from metier.agenda import Agenda
 from metier.budget import Budget
 from metier.documents import Documents
 from metier.galerie import Galerie
@@ -646,3 +648,43 @@ def test_les_budgets_des_statistiques_groupent_les_milliers():
 
     assert not page.exception
     assert all(budget.endswith(" €") and not re.search(r"\d{4}", budget) for budget in budgets)
+
+
+def page_planning_avec_rdv(dossier_id, titre, jours):
+    Agenda(emplacement_agenda(), dossier_id).ajouter_rdv(titre, f"{datetime.now() + timedelta(days=jours):%Y-%m-%dT10:00:00}", 60, "", "")
+    page = nouvelle_page(ORGANISATEUR, "planning")
+    page.session_state["dossier_actif"] = dossier_id
+    page.run()
+
+    return page
+
+
+def test_envoyer_les_rendez_vous_vers_google_agenda(monkeypatch):
+    envoyes = []
+    dossier_id, _ = dossier_avec_prestataires()
+    page = page_planning_avec_rdv(dossier_id, "Test Google", 3)
+
+    assert not any("Google Agenda" in bouton.label or "Outlook" in bouton.label for bouton in page.button)
+
+    monkeypatch.setattr(google_agenda, "google_disponible", lambda: True)
+    monkeypatch.setattr(google_agenda, "creer_evenement", lambda titre, *reste: envoyes.append(titre) or "id-1")
+    page = page_planning_avec_rdv(dossier_id, "Autre rendez-vous", 4)
+    bouton(page, "Envoyer mes rendez-vous vers Google Agenda").click().run()
+
+    assert not page.exception
+    assert {"Test Google", "Autre rendez-vous"} <= set(envoyes)
+    assert any("Google Agenda" in message.value for message in page.success)
+
+
+def test_une_panne_de_google_agenda_s_affiche_sans_planter(monkeypatch):
+    def panne(*arguments):
+        raise ConnectionError("hors ligne")
+
+    monkeypatch.setattr(google_agenda, "google_disponible", lambda: True)
+    monkeypatch.setattr(google_agenda, "creer_evenement", panne)
+    dossier_id, _ = dossier_avec_prestataires()
+    page = page_planning_avec_rdv(dossier_id, "Rendez-vous en panne", 5)
+    bouton(page, "Envoyer mes rendez-vous vers Google Agenda").click().run()
+
+    assert not page.exception
+    assert any("a échoué : hors ligne" in erreur.value for erreur in page.error)
